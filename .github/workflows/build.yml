@@ -3,10 +3,6 @@ name: Build GOGO Auto Player
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '**.zip'
-      - '.github/workflows/build.yml'
 
 jobs:
   build:
@@ -19,8 +15,7 @@ jobs:
       - name: Extract project
         run: |
           mkdir source
-          unzip -o "$(find . -name '*.zip' | head -n 1)" -d source
-          echo "PROJECT_DIR=$(find source -name settings.gradle -printf '%h\n' | head -n 1)" >> $GITHUB_ENV
+          unzip -o GOGOAutoPlayer_1.0_source.zip -d source
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -36,14 +31,18 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Install SDK packages
+        run: |
+          sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
       - name: Build APK
         run: |
-          cd "$PROJECT_DIR"
+          cd source/GOGOAutoPlayer
           gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: GOGOAutoPlayer-APK
-          path: source/**/app/build/outputs/apk/debug/*.apk
-          
+          path: source/GOGOAutoPlayer/app/build/outputs/apk/debug/app-debug.apk
