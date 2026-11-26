@@ -46,4 +46,3 @@ jobs:
         with:
           name: GOGOAutoPlayer-APK
           path: source/**/app/build/outputs/apk/debug/*.apk
-          
