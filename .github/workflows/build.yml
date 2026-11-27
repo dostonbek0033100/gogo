@@ -12,26 +12,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract project
-        run: |
-          mkdir source
-          unzip -o GOGOAutoPlayer_1.0_source.zip -d source
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
+      - name: Find Android SDK
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          echo "SDKMANAGER=$SDKMANAGER" >> $GITHUB_ENV
+          echo "SDK manager: $SDKMANAGER"
+
+      - name: Install Android packages
+        run: |
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract project
+        run: |
+          ZIP=$(find . -maxdepth 2 -name 'GOGOAutoPlayer_1.0_source.zip' | head -n 1)
+          test -n "$ZIP" || { echo "ZIP topilmadi"; exit 1; }
+          mkdir source
+          unzip -o "$ZIP" -d source
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -40,12 +45,14 @@ jobs:
 
       - name: Build APK
         run: |
-          find source -name settings.gradle -o -name settings.gradle.kts
-          cd source/GOGOAutoPlayer
-          gradle assembleDebug
+          PROJECT=$(find source -name settings.gradle | head -n 1)
+          test -n "$PROJECT" || { echo "settings.gradle topilmadi"; exit 1; }
+          cd "$(dirname "$PROJECT")"
+          gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: GOGOAutoPlayer-APK
           path: source/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
